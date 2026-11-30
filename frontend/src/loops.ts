@@ -15,6 +15,9 @@ import bgLoopWebm from "./assets/video/bg.webm?url"
 import bgLoopMp4 from "./assets/video/bg.mp4?url"
 import wheelHubLoop from "./assets/video/wheel_hub.webm?url"
 import logoRevealClip from "./assets/video/logo_reveal.webm?url"
+import levRoarClip from "./assets/video/lev_roar.webm?url"
+import levHitClip from "./assets/video/lev_hit.webm?url"
+import heroThrowClip from "./assets/video/hero_throw.webm?url"
 import titleHuntClip from "./assets/video/title_hunt.webm?url"
 import wheelGlowLoop from "./assets/video/wheel_glow.webm?url"
 
@@ -97,7 +100,7 @@ export function attachWheelLoops(wheel: HTMLElement): void {
 }
 
 /** URLs of the one-shot clips, so the loader can fetch them into the cache. */
-export const ONE_SHOT_CLIPS = [logoRevealClip, titleHuntClip]
+export const ONE_SHOT_CLIPS = [logoRevealClip, titleHuntClip, levRoarClip, levHitClip, heroThrowClip]
 
 /**
  * A one-shot transparent clip (Remotion, 60 fps): prepared paused inside `host`; play() starts it
@@ -138,3 +141,46 @@ function oneShot(host: HTMLElement, src: string, cls: string): { play: (waitMs: 
 export const logoReveal = (host: HTMLElement) => oneShot(host, logoRevealClip, "logo-reveal")
 /** "THE HUNT BEGINS" title slam in the showdown. */
 export const titleHunt = (host: HTMLElement) => oneShot(host, titleHuntClip, "title-hunt")
+
+// ---------------------------------------------------------------- character action clips
+/**
+ * Acted clips (video/ src/chars.tsx: the body itself bends, the head follows the neck, cloth trails)
+ * kept ready, paused, inside each character next to its idle loop. playAction() restarts one and
+ * shows it over the idle loop until it ends. Only in video mode; otherwise it returns false and the
+ * caller falls back to its simpler motion.
+ */
+const ACTIONS: Record<string, { host: string; char: string; src: string; v?: HTMLVideoElement }> = {
+  lev_roar: { host: ".lev-rig", char: ".leviathan", src: levRoarClip },
+  lev_hit: { host: ".lev-rig", char: ".leviathan", src: levHitClip },
+  hero_throw: { host: ".hero-pose.idle", char: ".hero", src: heroThrowClip },
+}
+export function prepareActions(): void {
+  if (reducedMotion() || !alphaWebmSupported()) return
+  for (const a of Object.values(ACTIONS)) {
+    const host = document.querySelector(a.host)
+    if (!host) continue
+    const v = makeVideo("loop-video act-video", [[a.src, "video/webm"]])
+    v.loop = false
+    v.autoplay = false
+    v.addEventListener("error", () => { v.remove(); a.v = undefined }, true)
+    host.append(v)
+    a.v = v
+  }
+}
+export function playAction(name: string, rate = 1): boolean {
+  const a = ACTIONS[name]
+  const v = a?.v
+  const ch = a ? document.querySelector<HTMLElement>(a.char) : null
+  if (!a || !v || !ch || !ch.classList.contains("video-on") || ch.classList.contains("slain") || v.readyState < 2) return false
+  ch.querySelectorAll(".act-video.cur").forEach((o) => o !== v && o.classList.remove("cur"))
+  v.classList.add("cur")
+  v.playbackRate = Math.min(4, Math.max(0.5, rate))
+  v.currentTime = 0
+  const end = () => {
+    v.classList.remove("cur")
+    if (!ch.querySelector(".act-video.cur")) ch.classList.remove("acting")
+  }
+  v.onended = end
+  void v.play().then(() => ch.classList.add("acting"), end)
+  return true
+}

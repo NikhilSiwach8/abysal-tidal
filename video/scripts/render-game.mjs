@@ -10,8 +10,12 @@ const OUT = "../frontend/src/assets/video"
 const alpha = ["--codec=vp9", "--pixel-format=yuva420p", "--image-format=png"]
 
 const jobs = [
-  ["HeroIdle", "hero_idle.webm", [...alpha, "--scale=0.75", "--crf=32"]],
-  ["LeviathanIdle", "lev_idle.webm", [...alpha, "--scale=0.5", "--crf=32"]],
+  // characters (src/chars.tsx): deformation-based idle loops and one-shot actions
+  ["HeroIdle2", "hero_idle.webm", [...alpha, "--scale=0.75", "--crf=32"]],
+  ["LevIdle2", "lev_idle.webm", [...alpha, "--scale=0.5", "--crf=32"]],
+  ["LevRoar", "lev_roar.webm", [...alpha, "--scale=0.5", "--crf=32"]],
+  ["LevHit", "lev_hit.webm", [...alpha, "--scale=0.5", "--crf=32"]],
+  ["HeroThrow", "hero_throw.webm", [...alpha, "--scale=0.75", "--crf=32"]],
   ["LogoIdle", "logo.webm", [...alpha, "--scale=0.5", "--crf=32"]],
   ["LogoReveal", "logo_reveal.webm", [...alpha, "--crf=34"]],
   ["TitleHunt", "title_hunt.webm", [...alpha, "--crf=34"]],

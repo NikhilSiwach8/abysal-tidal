@@ -10,6 +10,7 @@
  *   leviathan: flinch (compass lands), lean (tease, held), roar (power-up / bonus), death shake,
  *              idle snarls, hurt stages (wound tint + faster breathing as HP drops)
  */
+import { playAction } from "./loops"
 const EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)"
 const EASE_IN_OUT = "cubic-bezier(0.77, 0, 0.175, 1)"
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -61,6 +62,7 @@ export const levAct = {
   },
   /** Power-up / bonus: rears back, then lunges with a shudder. */
   roar() {
+    if (playAction("lev_roar", 1 / speed())) return // acted clip: the neck swings, the body undulates
     play(lev(), [T0,
       { transform: "translate(2.5%, .5%) rotate(2.5deg)", offset: 0.22 },
       { transform: "translate(-4%, -1%) rotate(-3deg) scale(1.04)", offset: 0.48 },

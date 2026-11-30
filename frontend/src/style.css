@@ -850,3 +850,8 @@ table.modes th { font-family: var(--f-lil); font-weight: 400; }
 .sym-anim:not(.panel) { inset: calc(4px + (var(--cell) - 8px) * .07); }
 .sym-anim.on { visibility: visible; }
 .sym-anim img { display: block; height: 100%; width: calc(100% * 24); max-width: none; will-change: transform; }
+
+/* character action clips (loops.ts playAction): shown over the idle loop while acting */
+.char .act-video { opacity: 0; }
+.char.acting .act-video.cur { opacity: 1; }
+.char.acting .loop-video:not(.act-video) { opacity: 0; }

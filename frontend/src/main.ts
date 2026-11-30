@@ -7,7 +7,7 @@ import "./style.css"
 
 import { NOISE_URL, UI_ICONS, icon } from "./art"
 import { allAssetUrls, asset, assetsMatching, preloadTracked, titleImage } from "./assets"
-import { setLeviathanLoopPaused, startLoops, attachWheelLoops, logoReveal, titleHunt, ONE_SHOT_CLIPS } from "./loops"
+import { setLeviathanLoopPaused, startLoops, attachWheelLoops, logoReveal, titleHunt, ONE_SHOT_CLIPS, playAction, prepareActions } from "./loops"
 import { heroAct, initCharacters, levAct, tensionLean } from "./characters"
 import bgFar from "./assets/bg/bg_layer_far_fog.webp"
 import bgMid from "./assets/bg/bg_layer_mid_stacks_ship.webp"
@@ -367,7 +367,8 @@ function slashLeviathan() {
   }
   // the spear's tip leads: offset the box so the tip (right end) sits on the path point
   const tf = (p: { x: number; y: number; a: number }) => `translate(${p.x}px, ${p.y}px) rotate(${p.a}deg) translateX(${-W * 0.97}px)`
-  hero.animate([
+  const acted = playAction("hero_throw", 1 / speed()) // coil, release, cloth whip
+  if (!acted) hero.animate([
     { transform: "translate(0, 0) rotate(0deg)" },
     { transform: "translate(-2%, 0) rotate(-2deg)", offset: 0.3 },
     { transform: "translate(6%, 0) rotate(3deg)", offset: 0.55 },
@@ -379,7 +380,7 @@ function slashLeviathan() {
   const failsafe = setTimeout(done, 2500 * speed()) // never leave a spear behind
   const last = pts[N]!
   wrap.animate(pts.map((p, i) => ({ transform: tf(p), opacity: i === 0 ? 0 : 1, offset: i / N })),
-    { duration: 340 * speed(), delay: 140 * speed(), easing: "cubic-bezier(.4,0,.85,.7)", fill: "both" })
+    { duration: 340 * speed(), delay: (acted ? 380 : 140) * speed(), easing: "cubic-bezier(.4,0,.85,.7)", fill: "both" })
     .finished.then(() => {
       hit()
       wrap.classList.add("stuck")
@@ -459,12 +460,13 @@ function setDamage(d: number, hit = false) {
     $(".hp").animate([{ transform: "none" }, { transform: "translateX(-5px)", offset: 0.2 }, { transform: "translateX(5px)", offset: 0.4 },
       { transform: "translateX(-3px)", offset: 0.6 }, { transform: "translateX(2px)", offset: 0.8 }, { transform: "none" }], { duration: 300 * speed() })
     if (left > 0) slashLeviathan()
-    $(".lev-rig").animate([
+    const levActed = playAction("lev_hit", 1 / speed()) // the clip carries its own flash
+    if (!levActed) $(".lev-rig").animate([
       { transform: "translate(0, 0) rotate(0deg)", easing: "cubic-bezier(.2,.8,.3,1)" },
       { transform: "translate(2.2%, 0) rotate(1.2deg)", offset: 0.3, easing: "cubic-bezier(.4,0,.2,1)" },
       { transform: "translate(0, 0) rotate(0deg)" },
     ], { duration: 380 * speed(), composite: "add" })
-    $(".lev-rig .hit-flash").animate([{ opacity: 0 }, { opacity: 0.75, offset: 0.2 }, { opacity: 0 }], { duration: 380 * speed(), easing: "ease-out" })
+    if (!levActed) $(".lev-rig .hit-flash").animate([{ opacity: 0 }, { opacity: 0.75, offset: 0.2 }, { opacity: 0 }], { duration: 380 * speed(), easing: "ease-out" })
   } else if (hit && left > 0) {
     slashLeviathan()
   }
@@ -1931,6 +1933,7 @@ async function boot() {
   if (params.get("social") === "true") setSocial(true)
   buildDom()
   startLoops()
+  prepareActions()
   initCharacters(speed, () => !st.busy && !st.modal && !document.querySelector(".overlay, .intro, .vs, .wheel-ov"))
   symbolIdle()
   initialBoard()
