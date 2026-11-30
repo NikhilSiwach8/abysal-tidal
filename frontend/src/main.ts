@@ -14,7 +14,7 @@ import bgMid from "./assets/bg/bg_layer_mid_stacks_ship.webp"
 import bgFront from "./assets/bg/bg_layer_front_kelp.webp"
 import bgPortrait from "./assets/bg/bg_portrait.webp"
 import heroVictory from "./assets/chars/hero_victory.webp"
-import { SYMBOL_NAMES, symbolSvg, type Code } from "./symbols"
+import { PANEL, SYMBOL_NAMES, symbolSvg, type Code } from "./symbols"
 import { sfx } from "./audio"
 import { isSocial, setSocial, t, translateTree } from "./text"
 import {
@@ -241,10 +241,8 @@ function cellHtml(code: Code, r: number, c: number): string {
 }
 
 function makeCell(code: Code, r: number, c: number, fromRow: number): HTMLElement {
-  const special = code === "W" || code === "S" || code === "S2"
-  const el = h(`<div class="cell${code === "H6" ? " mega" : ""}${code === "S" || code === "S2" ? " is-scat" : ""}${special ? " is-special" : ""}" style="left:${(r * 100) / N}%;top:${topPct(fromRow)}">${cellHtml(code, r, c)}</div>`)
+  const el = h(`<div class="cell${code === "H6" ? " mega" : ""}${code === "S" || code === "S2" ? " is-scat" : ""}" style="left:${(r * 100) / N}%;top:${topPct(fromRow)}">${cellHtml(code, r, c)}</div>`)
   el.dataset.code = code
-  if (special) el.style.setProperty("--glint-d", `${(-Math.random() * 4.2).toFixed(2)}s`)
   $(".symbols").append(el)
   return el
 }
@@ -1001,6 +999,7 @@ async function evReveal(e: BookEvent) {
     if (here) {
       void Promise.all(anims.map((a) => a.finished)).then(() => {
         for (let c = 0; c < N; c++) if (isScatter(board[r]![c]!)) {
+          playSymbol(cells[r]![c], 0, 900)
           cells[r]![c]?.classList.add("scat-land")
           fx("fx/glow_ring", "fx-glow", { reel: r, row: c }, 1.6)
           ripple({ reel: r, row: c })
@@ -1029,26 +1028,46 @@ async function evReveal(e: BookEvent) {
 }
 
 /**
- * Win motion per symbol family: card ranks give an ink flick, sea creatures wriggle,
- * panels (trident, wild) punch with a short wobble.
+ * Symbol animation strips (video/ SymbolAnim, 24 frames played over 1 s): each symbol moves by its
+ * own parts -- tentacles, arms, lure, needle, swirl, ink and wash -- instead of the whole image.
+ * The strip is shown over the static art at the same place and size and stepped frame by frame
+ * (a transform on a clipped strip: composited). Not for the mega Leviathan, which is sliced.
  */
-function winMotion(code: Code): [Keyframe[], number] {
-  const s0 = { transform: "rotate(0deg) scale(1)" }
-  if (code.startsWith("L"))
-    return [[s0, { transform: "rotate(-5deg) scale(1.14)", offset: 0.35 }, { transform: "rotate(2deg) scale(.98)", offset: 0.7 }, s0], 380]
-  if (code === "H5" || code === "W" || code === "H6")
-    return [[s0, { transform: "rotate(0deg) scale(1.13)", offset: 0.3 }, { transform: "rotate(-3deg) scale(1.08)", offset: 0.55 }, { transform: "rotate(2deg) scale(1.03)", offset: 0.75 }, s0], 460]
-  return [[s0, { transform: "rotate(-8deg) scale(1.1)", offset: 0.2 }, { transform: "rotate(7deg) scale(1.12)", offset: 0.45 },
-    { transform: "rotate(-4deg) scale(1.06)", offset: 0.7 }, s0], 540]
+const ANIM_FRAMES = 24
+const ANIMATED = new Set<Code>(["L1", "L2", "L3", "L4", "L5", "H1", "H2", "H3", "H4", "H5", "W", "S", "S2"])
+function playSymbol(cell: HTMLElement | null | undefined, delayMs = 0, ms = 1000) {
+  const code = cell?.dataset.code as Code | undefined
+  if (!cell || !code || !ANIMATED.has(code) || cell.querySelector(".sym-anim") || prefersReduced()) return
+  const box = h(`<div class="sym-anim${PANEL.has(code) ? " panel" : ""}"><img src="${asset(`sym/anim/${code}`)}" alt="" draggable="false"></div>`)
+  cell.append(box)
+  const strip = box.firstElementChild as HTMLElement
+  const run = strip.animate([{ transform: "translateX(0)" }, { transform: `translateX(${(-100 * (ANIM_FRAMES - 1)) / ANIM_FRAMES}%)` }],
+    { duration: ms * speed(), delay: delayMs * speed(), easing: `steps(${ANIM_FRAMES}, jump-none)`, fill: "both" })
+  // swap from the static art only once the strip is on screen (no blank frame while it decodes)
+  const art = cell.querySelector<HTMLElement>(".art")
+  const show = () => { box.classList.add("on"); if (art) art.style.visibility = "hidden" }
+  const done = () => { if (art) art.style.visibility = ""; box.remove() }
+  setTimeout(show, delayMs * speed())
+  run.finished.then(done, done)
 }
 
-/** A wild landing: it punches in and the water rings out from it. */
+/** A wild or compass landing comes alive at once (and the water rings out from a wild). */
 function landAccent(cell: HTMLElement | null | undefined, at: Pos) {
   if (!cell || prefersReduced()) return
-  const art = cell.querySelector<HTMLElement>(".art")
-  art?.animate([{ transform: "rotate(-10deg) scale(1.22)" }, { transform: "rotate(4deg) scale(.96)", offset: 0.55 }, { transform: "rotate(0deg) scale(1)" }],
-    { duration: 420 * speed(), easing: EASE_OUT })
-  ripple(at)
+  playSymbol(cell, 0, 900)
+  if (cell.dataset.code === "W") ripple(at)
+}
+
+/** Between rounds a wild or compass on the board stirs every few seconds. */
+function symbolIdle() {
+  setTimeout(() => {
+    if (!st.busy && !st.modal && !document.hidden && !document.querySelector(".overlay, .intro, .vs, .wheel-ov")) {
+      const specials = [...document.querySelectorAll<HTMLElement>('.symbols .cell[data-code="W"], .symbols .cell[data-code="S"], .symbols .cell[data-code="S2"]')]
+      const pick = specials[Math.floor(Math.random() * specials.length)]
+      if (pick) playSymbol(pick, 0, 1300)
+    }
+    symbolIdle()
+  }, 3500 + Math.random() * 3500)
 }
 
 async function evWinInfo(e: BookEvent) {
@@ -1059,11 +1078,7 @@ async function evWinInfo(e: BookEvent) {
     for (const p of w.positions) {
       const cell = cells[p.reel]![p.row]
       cell?.classList.add("win")
-      const art = cell?.querySelector<HTMLElement>(".art")
-      if (art && !prefersReduced()) {
-        const [frames, ms] = winMotion(w.symbol)
-        art.animate(frames, { duration: ms * speed(), delay: Math.hypot(p.reel - o0.reel, p.row - o0.row) * 35 * speed(), easing: EASE_OUT })
-      }
+      playSymbol(cell, Math.hypot(p.reel - o0.reel, p.row - o0.row) * 40)
     }
     const o = w.meta.overlay
     const pop = h(`<div class="win-pop" style="left:${((o.reel + 0.5) * 100) / N}%;top:${((o.row + 0.5) * 100) / N}%">${fmt(bookToApi(w.win))}</div>`)
@@ -1235,7 +1250,7 @@ async function evTumble(e: BookEvent) {
     el.animate(reduce ? [{ opacity: 1 }, { opacity: 0 }] : [
       { transform: "scale(1)", opacity: 1, easing: "cubic-bezier(.2,.8,.3,1)" },
       { transform: "scale(1.16)", opacity: 1, offset: 0.32, easing: "cubic-bezier(.6,0,.9,.4)" },
-      { transform: "scale(.12) rotate(14deg)", opacity: 0 },
+      { transform: "scale(.82)", opacity: 0 },
     ], { duration: 360 * speed(), delay, fill: "forwards" })
   }
   sfx.pop()
@@ -1917,6 +1932,7 @@ async function boot() {
   buildDom()
   startLoops()
   initCharacters(speed, () => !st.busy && !st.modal && !document.querySelector(".overlay, .intro, .vs, .wheel-ov"))
+  symbolIdle()
   initialBoard()
   setDamage(0)
   setTierUi(null)
